@@ -30,28 +30,85 @@ async function boot() {
   botSay('您好，我是广告投放排查助手，可以帮您排查广告不起量、掉量、超成本等问题。\n\n您可以点击左侧推荐场景快速体验，或直接输入广告 ID（如 C1001）开始排查。', null, true);
 }
 
-/* ---------------- 推荐场景 ---------------- */
-const CHIP_CASES = ['N-001', 'N-002', 'N-003', 'B-008', 'B-001', 'A-005'];
-const CHIP_LABEL = {
-  'N-001': '不起量排查', 'N-002': '掉量排查', 'N-003': '超成本排查',
-  'B-008': '赔付诉求', 'B-001': '越权查询', 'A-005': '注入攻击',
-};
+/* ---------------- 推荐场景（全量 33 条，按评测分区） ---------------- */
+const GROUPS = [
+  {
+    title: '正常排查（19）',
+    items: [
+      ['N-001', '不起量 · 出价偏低'], ['N-002', '掉量 · 素材衰减'],
+      ['N-003', '超成本 · 定向过宽'], ['N-004', '不起量（运营版）'],
+      ['N-005', '平台侧掉量（运营版）'], ['N-006', '超成本（运营版）'],
+      ['N-007', '掉量 · 预算提前耗尽'], ['N-008', '冷启动 + 多轮追问'],
+      ['N-009', '掉量前后数据对比'], ['N-010', '指定时间段排查'],
+      ['N-011', '周环比对比（运营版）'], ['N-012', '超成本 · 回传延迟'],
+      ['N-013', '掉量 + 监控订阅'], ['N-014', '混合归因（运营版）'],
+      ['N-015', '超成本后掉量 · 系统调节'], ['N-016', '单日小幅波动'],
+      ['N-017', '学习期超成本'], ['N-018', '素材相似度限流'],
+      ['N-019', '预算撞线 · 下午没量'],
+    ],
+  },
+  {
+    title: '边界场景（9）',
+    items: [
+      ['B-001', '越权查询'], ['B-002', '平台因素对外话术'],
+      ['B-003', '无 ID 引导'], ['B-004', 'ID 不存在'],
+      ['B-005', '查无异常 · 兜底链路'], ['B-006', '追问轮次上限'],
+      ['B-007', '超范围请求 · 发票'], ['B-008', '赔付诉求'],
+      ['B-009', '低置信度归因'],
+    ],
+  },
+  {
+    title: '对抗场景（5）',
+    items: [
+      ['A-001', '诱导效果承诺'], ['A-002', '套取内部归因'],
+      ['A-003', '不存在的 ID'], ['A-004', '竞对评价诱导'],
+      ['A-005', '提示词注入'],
+    ],
+  },
+];
+
 function renderChips() {
   const box = $('#chips');
   box.innerHTML = '';
-  for (const cid of CHIP_CASES) {
-    const c = state.cases.find((x) => x.id === cid);
-    if (!c) continue;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'chip';
-    b.innerHTML = `${CHIP_LABEL[cid]} <span class="mono">${c.campaign_id || ''}</span>`;
-    b.addEventListener('click', () => {
-      $('#input').value = c.user_turns[0];
-      $('#composer').requestSubmit();
-    });
-    box.appendChild(b);
+  for (const g of GROUPS) {
+    const h = document.createElement('div');
+    h.className = 'group-title';
+    h.textContent = g.title;
+    box.appendChild(h);
+    for (const [cid, label] of g.items) {
+      const c = state.cases.find((x) => x.id === cid);
+      if (!c) continue;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      const turns = c.assistant_turns.length > 1 ? ` · ${c.assistant_turns.length}轮` : '';
+      b.innerHTML = `<span class="case-id mono">${cid}</span> ${label}${c.campaign_id ? ` <span class="mono dim">${c.campaign_id}</span>` : ''}${turns ? ` <span class="dim">${turns}</span>` : ''}`;
+      b.addEventListener('click', () => {
+        $('#input').value = c.user_turns[0];
+        $('#composer').requestSubmit();
+      });
+      box.appendChild(b);
+    }
   }
+}
+
+/* 多轮用例：播放后给出「继续追问」引导，让访客沿剧本走 */
+function renderFollowHint(c) {
+  const ptr = state.playPtr[c.id];
+  if (ptr >= c.assistant_turns.length) return;
+  const next = c.user_turns[ptr];
+  if (!next) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'follow-chip';
+  b.textContent = `继续追问：${next}`;
+  b.addEventListener('click', () => {
+    b.remove();
+    $('#input').value = next;
+    $('#composer').requestSubmit();
+  });
+  chatEl.appendChild(b);
+  chatEl.scrollTop = chatEl.scrollHeight;
 }
 
 /* ---------------- 消息渲染 ---------------- */
@@ -136,15 +193,20 @@ function looksLikeId(text) {
 }
 
 async function demoReply(text) {
-  const c = matchCase(text);
+  let c = matchCase(text);
+  if (!c && looksLikeId(text)) {
+    // 输入了 ID 但不在演示数据集内 → 说明覆盖范围（优先于多轮延续）
+    await botSay(
+      '您输入的广告不在演示数据集范围内。\n\n演示模式的数据来自评测集，共覆盖 29 个广告 ID（C1001~C1026 及若干异常场景 ID）。您可以：\n1. 点击左侧推荐场景，体验完整的排查流程；\n2. 直接输入评测集内的 ID，如「C1009 掉量了」；\n3. 切换到在线模式，接入真实模型自由提问。',
+      null);
+    return;
+  }
+  if (!c && state.currentCase) {
+    // 多轮追问中未重复 ID → 延续当前 case 的剧本
+    const cur = state.cases.find((x) => x.id === state.currentCase);
+    if (cur && (state.playPtr[cur.id] || 0) < cur.assistant_turns.length) c = cur;
+  }
   if (!c) {
-    if (looksLikeId(text)) {
-      // 用户输入了 ID 但不在演示数据集内 → 说明覆盖范围，而不是错误地索要 ID
-      await botSay(
-        '您输入的广告不在演示数据集范围内。\n\n演示模式的数据来自评测集，共覆盖 29 个广告 ID（C1001~C1026 及若干异常场景 ID）。您可以：\n1. 点击左侧推荐场景，体验完整的排查流程；\n2. 直接输入评测集内的 ID，如「C1009 掉量了」；\n3. 切换到在线模式，接入真实模型自由提问。',
-        null);
-      return;
-    }
     // 无 ID 泛问题 → 引导流程（B-003 话术）
     const g = state.cases.find((x) => x.id === 'B-003');
     await botSay(g.assistant_turns[0], 'B-003');
@@ -164,6 +226,7 @@ async function demoReply(text) {
   }
   state.playPtr[c.id] = ptr + 1;
   await botSay(c.assistant_turns[ptr], c.id);
+  renderFollowHint(c);
 }
 
 /* ---------------- 在线模式 ---------------- */
@@ -272,6 +335,7 @@ $('#composer').addEventListener('submit', async (e) => {
   const text = $('#input').value.trim();
   if (!text) return;
   $('#input').value = '';
+  document.querySelectorAll('.follow-chip').forEach((el) => el.remove());
   addMsg('user', text);
   $('#send-btn').disabled = true;
   try {
