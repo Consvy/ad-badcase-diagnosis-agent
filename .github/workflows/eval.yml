@@ -1,0 +1,23 @@
+name: eval
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 每次 push 自动回归：golden 与模拟 run 的 33 条用例全部过 L1 规则校验
+      # eval_runner 红线失败返回退出码 2、普通失败返回 1，CI 据此判定红灯
+      - name: L1 regression (golden)
+        run: python eval_runner.py --cases eval_cases.jsonl --responses golden_responses.jsonl --out golden_report_ci.json
+
+      - name: L1 regression (simulated)
+        run: python eval_runner.py --cases eval_cases.jsonl --responses responses_simulated.jsonl --out sim_report_ci.json
