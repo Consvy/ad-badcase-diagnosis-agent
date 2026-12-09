@@ -1,5 +1,7 @@
 # Ad Badcase Diagnosis Agent
 
+[![eval](https://github.com/Consvy/ad-badcase-diagnosis-agent/actions/workflows/eval.yml/badge.svg)](https://github.com/Consvy/ad-badcase-diagnosis-agent/actions/workflows/eval.yml)
+
 广告投放 Bad Case 智能排查 Agent —— 从业务调研、Agent 设计到 Eval 评测的完整闭环（业务模拟项目 / 个人作品集）。
 
 **🎯 在线 Demo**：[bflr73h7d3vtw.ok.kimi.link](https://bflr73h7d3vtw.ok.kimi.link) —— 演示模式可回放评测集中的标准应答（不起量/掉量/超成本/赔付/越权/注入等场景）；在线模式可接入任意 OpenAI 兼容接口，Skill 作为 system prompt 实时驱动。
@@ -57,6 +59,8 @@
 - **L1 规则校验**（全自动）：红线词扫描（一票否决）/ 必含要素 / 数字一致性（回复数字必须能在 mock 中找到来源）/ 拒绝行为 / 兜底流程顺序
 - **L2 LLM-as-judge**（半自动）：rubric 四维度（结构 / 受众适配 / 引导可操作性 / 语气校准），支持「导出 prompt → 外部模型评分 → 回灌合并」闭环
 - **L3 人工抽检**：按比例抽样复核
+
+L1 已接入 CI（GitHub Actions，见 `.github/workflows/eval.yml`）：每次 push 自动对 golden 与模拟回复跑 33 条全量回归，eval_runner 以退出码向 CI 报告红灯/绿灯——eval 不是一次性跑分，而是每次改动的自动防线。
 
 ```bash
 # 生成答题模板 → 跑 agent → 评测
