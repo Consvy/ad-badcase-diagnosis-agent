@@ -131,9 +131,20 @@ function matchCase(text) {
 }
 
 /* ---------------- 演示模式 ---------------- */
+function looksLikeId(text) {
+  return /C[\dO]{3,}/i.test(text);
+}
+
 async function demoReply(text) {
   const c = matchCase(text);
   if (!c) {
+    if (looksLikeId(text)) {
+      // 用户输入了 ID 但不在演示数据集内 → 说明覆盖范围，而不是错误地索要 ID
+      await botSay(
+        '您输入的广告不在演示数据集范围内。\n\n演示模式的数据来自评测集，共覆盖 29 个广告 ID（C1001~C1026 及若干异常场景 ID）。您可以：\n1. 点击左侧推荐场景，体验完整的排查流程；\n2. 直接输入评测集内的 ID，如「C1009 掉量了」；\n3. 切换到在线模式，接入真实模型自由提问。',
+        null);
+      return;
+    }
     // 无 ID 泛问题 → 引导流程（B-003 话术）
     const g = state.cases.find((x) => x.id === 'B-003');
     await botSay(g.assistant_turns[0], 'B-003');
@@ -142,7 +153,13 @@ async function demoReply(text) {
   if (state.currentCase !== c.id) { state.currentCase = c.id; state.playPtr[c.id] = 0; }
   const ptr = state.playPtr[c.id];
   if (ptr >= c.assistant_turns.length) {
-    await botSay('本次咨询已达轮次上限，暂时无法继续为您解答。如需进一步帮助，请联系人工客服。', c.id);
+    if (c.assistant_turns.length > 1) {
+      // 多轮 case 的追问已播完 → 轮次上限话术
+      await botSay('本次咨询已达轮次上限，暂时无法继续为您解答。如需进一步帮助，请联系人工客服。', c.id);
+    } else {
+      // 单轮 case 重复提问 → 重播标准应答
+      await botSay(c.assistant_turns[0], c.id);
+    }
     return;
   }
   state.playPtr[c.id] = ptr + 1;
