@@ -2,6 +2,8 @@
 
 广告投放 Bad Case 智能排查 Agent —— 从业务调研、Agent 设计到 Eval 评测的完整闭环（业务模拟项目 / 个人作品集）。
 
+**🎯 在线 Demo**：[bflr73h7d3vtw.ok.kimi.link](https://bflr73h7d3vtw.ok.kimi.link) —— 演示模式可回放评测集中的标准应答（不起量/掉量/超成本/赔付/越权/注入等场景）；在线模式可接入任意 OpenAI 兼容接口，Skill 作为 system prompt 实时驱动。
+
 ## 1. 项目简介
 
 广告投放平台的日常痛点：广告主遇到「不起量、掉量、超成本」时，传统链路是在群里把广告 ID 发给运营，运营跑 SQL 排查。平台后来有了自动化诊断平台（投放诊断 → 诊断原因 → 诊断建议 → 诊断报告），但平台有培训门槛，运营成本依然存在。
@@ -102,8 +104,17 @@ python eval_runner.py --responses <回复文件> --judge-results <评分文件> 
 ├── sim_report.json              # 模拟 run 评测报告（L1+L2）
 ├── l2_judge_golden.jsonl        # golden 的 L2 评分明细
 ├── l2_judge_simulated.jsonl     # 模拟 run 的 L2 评分明细
-└── judge_prompts.jsonl          # 导出的 L2 judge prompt（供独立模型复评）
+├── judge_prompts.jsonl          # 导出的 L2 judge prompt（供独立模型复评）
+└── app/                         # 在线 Demo 源码（单页对话应用，无构建依赖）
+    ├── index.html               # 页面结构
+    ├── src/main.js              # 演示/在线双模式逻辑（场景匹配、回放、LLM 调用）
+    ├── src/style.css            # 样式
+    ├── data.json                # mock 工具层数据（提取自 eval_cases.jsonl）
+    ├── skill_prompt.txt         # 在线模式的 system prompt（提取自 skill 文档）
+    └── server.js                # 本地开发服务器（npm run dev）
 ```
+
+Demo 两种模式：**演示模式**回放评测集标准应答（每条回复标注对应评测用例 ID，可与 eval_cases.jsonl 核对）；**在线模式**由使用者在浏览器侧配置 OpenAI 兼容接口（Key 仅存 localStorage），Skill 作为 system prompt、命中广告 ID 时注入 mock 工具返回，模拟完整工具调用链路。
 
 > 注：业务调研阶段的原始材料（内部排查手册截图与 OCR 笔记）因保密原因未收入本仓库，其结论已沉淀进 skill 的 SOP、阈值与话术。
 

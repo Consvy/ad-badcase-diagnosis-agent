@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>广告投放 Bad Case 排查 Agent · Demo</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="rail" aria-label="项目信息">
+    <div class="rail-inner">
+      <h1 class="brand">Bad Case<br>排查 Agent</h1>
+      <p class="brand-sub">广告投放智能诊断 · 演示 Demo</p>
+
+      <div class="mode-switch" role="group" aria-label="模式切换">
+        <button id="mode-demo" class="mode-btn is-active" type="button">演示模式</button>
+        <button id="mode-live" class="mode-btn" type="button">在线模式</button>
+      </div>
+      <p id="mode-desc" class="mode-desc"></p>
+
+      <div class="rail-section">
+        <h2 class="rail-title">推荐场景</h2>
+        <div id="chips" class="chips"></div>
+      </div>
+
+      <div class="rail-section rail-meta">
+        <h2 class="rail-title">关于本 Demo</h2>
+        <p>本页是「广告投放 Bad Case 排查 Agent」设计作品集的交互演示。Agent 行为由 Skill 文档（System Prompt + 排查 SOP）驱动，数据层为 mock。</p>
+        <p><a href="https://github.com/Consvy/ad-badcase-diagnosis-agent" target="_blank" rel="noopener">查看设计文档与评测体系 →</a></p>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="chat-head">
+      <div class="role-switch" role="group" aria-label="身份切换">
+        <span class="role-label">当前身份</span>
+        <button id="role-advertiser" class="role-btn is-active" type="button">广告主</button>
+        <button id="role-ops" class="role-btn" type="button">运营</button>
+      </div>
+      <button id="reset-btn" class="ghost-btn" type="button">清空对话</button>
+    </div>
+
+    <div id="chat" class="chat" aria-live="polite"></div>
+
+    <form id="composer" class="composer">
+      <input id="input" type="text" autocomplete="off"
+             placeholder="输入广告 ID 或问题，如：C1001 一直没量"
+             aria-label="输入消息">
+      <button id="send-btn" type="submit">发送</button>
+    </form>
+  </main>
+
+  <dialog id="settings" class="settings">
+    <form method="dialog" id="settings-form">
+      <h2>在线模式设置</h2>
+      <p class="settings-tip">连接任意 OpenAI 兼容接口（DeepSeek / Kimi / GPT 等）。Key 仅保存在本浏览器 localStorage，不会上传。</p>
+      <label>API Base URL
+        <input id="cfg-base" type="url" placeholder="https://api.deepseek.com/v1" required>
+      </label>
+      <label>API Key
+        <input id="cfg-key" type="password" placeholder="sk-..." required>
+      </label>
+      <label>模型
+        <input id="cfg-model" type="text" placeholder="deepseek-chat" required>
+      </label>
+      <div class="settings-actions">
+        <button type="button" id="settings-cancel" class="ghost-btn">取消</button>
+        <button type="submit" class="primary-btn">保存并启用</button>
+      </div>
+    </form>
+  </dialog>
+
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
